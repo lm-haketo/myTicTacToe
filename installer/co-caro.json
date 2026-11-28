@@ -1,0 +1,28 @@
+{
+  "version": "1.0.0",
+  "description": "Tro choi Co Caro (Gomoku 12x12) viet bang C++17 va SFML 2.6.1 cho Windows",
+  "homepage": "https://github.com/lm-haketo/myTicTacToe",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/lm-haketo/myTicTacToe/releases/download/v1.0.0/CoCaro-v1.0.0-win64-portable.zip",
+      "extract_dir": "CoCaro"
+    }
+  },
+  "bin": "co_caro.exe",
+  "shortcuts": [
+    [
+      "co_caro.exe",
+      "Co Caro"
+    ]
+  ],
+  "persist": "saves",
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/lm-haketo/myTicTacToe/releases/download/v$version/CoCaro-v$version-win64-portable.zip"
+      }
+    }
+  }
+}

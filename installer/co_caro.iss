@@ -3,7 +3,7 @@
 
 #define MyAppName "Co Caro"
 #define MyAppVersion "1.0.0"
-#define MyAppPublisher "Co Caro Contributors"
+#define MyAppPublisher "haketo"
 #define MyAppExeName "co_caro.exe"
 
 [Setup]

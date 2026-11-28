@@ -1,0 +1,103 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "${{ inputs.tag }}" }
+          $version = $tag.TrimStart("v")
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            $version = "1.0.0"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Resolved tag=$tag version=$version"
+
+      - name: Configure CMake
+        run: cmake -B build "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+
+      - name: Build (Release)
+        run: cmake --build build --config Release --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Stage runtime package
+        run: cmake --install build --config Release --component CoCaroRuntime --prefix dist/stage/CoCaro
+
+      - name: Build Windows installer (.exe) and portable package (.zip)
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build_installer.ps1 `
+            -ReleaseDir .\dist\stage\CoCaro `
+            -OutputExe .\dist\CoCaro_Setup.exe `
+            -PortableZip ".\dist\CoCaro-v$version-win64-portable.zip" `
+            -Version $version
+
+      - name: Smoke test silent installer
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath .\dist\CoCaro_Setup.exe -ArgumentList "/S" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) {
+            throw "Silent installer failed with exit code $($proc.ExitCode)"
+          }
+          $installedExe = Join-Path $env:LOCALAPPDATA "Programs\CoCaro\co_caro.exe"
+          if (-not (Test-Path $installedExe)) {
+            throw "Installed executable not found at $installedExe"
+          }
+          Write-Host "Silent install verified at $installedExe"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Cờ Caro ${{ steps.meta.outputs.tag }}"
+          generate_release_notes: true
+          body: |
+            ## Tải về cho Windows (64-bit)
+
+            - **Bộ cài đặt `.exe` (Khuyên dùng)**: Tải `CoCaro_Setup.exe` bên dưới và chạy trực tiếp (hỗ trợ cài đặt tự động qua CLI với `CoCaro_Setup.exe /S`).
+            - **Bản Portable `.zip`**: Tải `CoCaro-v${{ steps.meta.outputs.version }}-win64-portable.zip`, giải nén và chạy `CoCaro\co_caro.exe`.
+            - **Kiểm tra toàn vẹn tệp**: Xem mã SHA-256 trong `SHA256SUMS.txt`.
+
+            ### Cài đặt qua Scoop
+            ```powershell
+            scoop install https://raw.githubusercontent.com/${{ github.repository }}/main/installer/co-caro.json
+            ```
+          files: |
+            dist/CoCaro_Setup.exe
+            dist/CoCaro-v${{ steps.meta.outputs.version }}-win64-portable.zip
+            dist/SHA256SUMS.txt
+
+      - name: Pack & publish GitHub Package (NuGet)
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $stageDir = (Resolve-Path ".\dist\stage\CoCaro").Path
+          dotnet pack .\installer\nuget\CoCaro.csproj -c Release -p:Version="$version" -p:StageDir="$stageDir" -o .\dist
+          dotnet nuget add source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" --name github --username "${{ github.actor }}" --password "${{ secrets.GITHUB_TOKEN }}" --store-password-in-clear-text
+          dotnet nuget push ".\dist\CoCaro.$version.nupkg" --source github --api-key "${{ secrets.GITHUB_TOKEN }}" --skip-duplicate

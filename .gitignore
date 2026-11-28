@@ -40,3 +40,10 @@ Testing/
 saves/
 saves_manifest.txt
 *.dat
+
+# Packaging outputs
+dist/
+_CPack_Packages/
+*.nupkg
+installer/nuget/bin/
+installer/nuget/obj/

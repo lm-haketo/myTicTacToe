@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+    <PackageId>CoCaro</PackageId>
+    <Version>1.0.0</Version>
+    <Title>Co Caro (Gomoku 12x12)</Title>
+    <Authors>haketo</Authors>
+    <Description>Tro choi Co Caro (Gomoku 12x12) tren Windows viet bang C++17 va SFML 2.6.1 (PvP va PvE 4 cap do AI).</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/lm-haketo/myTicTacToe</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/lm-haketo/myTicTacToe.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>gomoku;caro;tictactoe;cpp17;sfml;game;windows</PackageTags>
+    <StageDir>..\..\x64\Release</StageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(StageDir)\**" Exclude="$(StageDir)\README.md;$(StageDir)\LICENSE" Pack="true" PackagePath="tools\" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

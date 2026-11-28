@@ -2,7 +2,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <shellapi.h>
 
+#include <cwchar>
 #include <string>
 
 #define IDI_APP_ICON 101
@@ -11,6 +13,26 @@
 #define IDR_ICON_RAW 203
 
 namespace {
+
+bool isSilentMode() {
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) return false;
+
+    bool silent = false;
+    for (int i = 1; i < argc; ++i) {
+        if (_wcsicmp(argv[i], L"/S") == 0 ||
+            _wcsicmp(argv[i], L"-s") == 0 ||
+            _wcsicmp(argv[i], L"--silent") == 0 ||
+            _wcsicmp(argv[i], L"/quiet") == 0 ||
+            _wcsicmp(argv[i], L"/q") == 0) {
+            silent = true;
+            break;
+        }
+    }
+    LocalFree(argv);
+    return silent;
+}
 
 bool extractResourceToFile(int resourceId, const std::wstring& outPath) {
     HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(resourceId), RT_RCDATA);
@@ -53,28 +75,36 @@ void cleanupDirectory(const std::wstring& dir) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
-    int choice = MessageBoxW(
-        nullptr,
-        L"Ban co muon cai dat Co Caro (Gomoku 12x12) vao may tinh khong?",
-        L"Co Caro Setup",
-        MB_YESNO | MB_ICONQUESTION);
-    if (choice != IDYES) {
-        return 0;
+    const bool silent = isSilentMode();
+
+    if (!silent) {
+        int choice = MessageBoxW(
+            nullptr,
+            L"Ban co muon cai dat Co Caro (Gomoku 12x12) vao may tinh khong?",
+            L"Co Caro Setup",
+            MB_YESNO | MB_ICONQUESTION);
+        if (choice != IDYES) {
+            return 0;
+        }
     }
 
     wchar_t tempBuf[MAX_PATH] = {};
     DWORD tempLen = GetTempPathW(MAX_PATH, tempBuf);
     if (tempLen == 0 || tempLen >= MAX_PATH) {
-        MessageBoxW(nullptr, L"Khong the xac dinh thu muc tam (TEMP).", L"Co Caro Setup",
-                    MB_OK | MB_ICONERROR);
+        if (!silent) {
+            MessageBoxW(nullptr, L"Khong the xac dinh thu muc tam (TEMP).", L"Co Caro Setup",
+                        MB_OK | MB_ICONERROR);
+        }
         return 1;
     }
 
     std::wstring tempDir = std::wstring(tempBuf) + L"CoCaro_Setup_" +
                            std::to_wstring(GetCurrentProcessId());
     if (!CreateDirectoryW(tempDir.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
-        MessageBoxW(nullptr, L"Khong the tao thu muc tam de giai nen.", L"Co Caro Setup",
-                    MB_OK | MB_ICONERROR);
+        if (!silent) {
+            MessageBoxW(nullptr, L"Khong the tao thu muc tam de giai nen.", L"Co Caro Setup",
+                        MB_OK | MB_ICONERROR);
+        }
         return 1;
     }
 
@@ -86,14 +116,19 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         !extractResourceToFile(IDR_INSTALL_SCRIPT, scriptPath) ||
         !extractResourceToFile(IDR_ICON_RAW, iconPath)) {
         cleanupDirectory(tempDir);
-        MessageBoxW(nullptr, L"Giai nen du lieu cai dat that bai.", L"Co Caro Setup",
-                    MB_OK | MB_ICONERROR);
+        if (!silent) {
+            MessageBoxW(nullptr, L"Giai nen du lieu cai dat that bai.", L"Co Caro Setup",
+                        MB_OK | MB_ICONERROR);
+        }
         return 1;
     }
 
     std::wstring cmdLine =
         L"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" +
         scriptPath + L"\"";
+    if (silent) {
+        cmdLine += L" -Silent";
+    }
 
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
@@ -102,8 +137,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (!CreateProcessW(nullptr, &cmdLine[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
                         tempDir.c_str(), &si, &pi)) {
         cleanupDirectory(tempDir);
-        MessageBoxW(nullptr, L"Khong the khoi chay trinh cai dat PowerShell.", L"Co Caro Setup",
-                    MB_OK | MB_ICONERROR);
+        if (!silent) {
+            MessageBoxW(nullptr, L"Khong the khoi chay trinh cai dat PowerShell.", L"Co Caro Setup",
+                        MB_OK | MB_ICONERROR);
+        }
         return 1;
     }
 
@@ -116,7 +153,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     cleanupDirectory(tempDir);
 
-    if (exitCode != 0) {
+    if (exitCode != 0 && !silent) {
         MessageBoxW(nullptr, L"Qua trinh cai dat gap loi. Vui long thu lai.", L"Co Caro Setup",
                     MB_OK | MB_ICONERROR);
     }

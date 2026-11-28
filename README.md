@@ -5,15 +5,28 @@
 ![CMake](https://img.shields.io/badge/CMake-3.20%2B-064F8C.svg)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![CI](https://github.com/lm-haketo/myTicTacToe/actions/workflows/ci.yml/badge.svg)
+[![Release](https://img.shields.io/github/v/release/lm-haketo/myTicTacToe?label=Release&logo=github)](https://github.com/lm-haketo/myTicTacToe/releases/latest)
+[![Download EXE](https://img.shields.io/badge/Download-CoCaro__Setup.exe-2ea44f?logo=windows)](https://github.com/lm-haketo/myTicTacToe/releases/latest/download/CoCaro_Setup.exe)
 
 Trò chơi **Cờ Caro (Gomoku)** trên bàn cờ **12×12** viết bằng **C++17** và thư viện đồ họa/âm thanh **SFML 2.6.1**, hỗ trợ chơi 2 người (PvP) và đấu với máy (PvE) với 4 cấp độ AI.
 
 ---
 
-## Chơi ngay (Windows — không cần build)
+## Tải về & Cài đặt (Windows — không cần build)
 
-1. **Dùng file cài đặt (Khuyên dùng)**: Chạy [installer/CoCaro_Setup.exe](installer/CoCaro_Setup.exe) để cài đặt vào máy, tự động tạo shortcut trên Desktop, Start Menu và trình gỡ cài đặt.
-2. **Chạy trực tiếp (Portable)**: Mở thư mục [x64/Release/](x64/Release/) và chạy `co_caro.exe` (đã đóng gói sẵn đầy đủ DLL và `assets/`).
+1. **Bộ cài đặt `.exe` (Khuyên dùng)**:
+   - Tải trực tiếp từ GitHub Releases: **[CoCaro_Setup.exe](https://github.com/lm-haketo/myTicTacToe/releases/latest/download/CoCaro_Setup.exe)** (hoặc xem tất cả phiên bản tại [Releases](https://github.com/lm-haketo/myTicTacToe/releases/latest)).
+   - Mở `CoCaro_Setup.exe` để cài đặt tự động vào `%LOCALAPPDATA%\Programs\CoCaro`, tạo shortcut trên Desktop, Start Menu và trình gỡ cài đặt.
+   - Hỗ trợ cài đặt không cần tương tác (silent) qua dòng lệnh: `CoCaro_Setup.exe /S`
+2. **Gói Portable `.zip` (Giải nén chạy ngay)**:
+   - Tải gói `CoCaro-v1.0.0-win64-portable.zip` tại [GitHub Releases](https://github.com/lm-haketo/myTicTacToe/releases/latest), giải nén và chạy `co_caro.exe`.
+3. **Cài đặt qua Package (Scoop / GitHub Packages)**:
+   - **Scoop CLI**:
+     ```powershell
+     scoop install https://raw.githubusercontent.com/lm-haketo/myTicTacToe/main/installer/co-caro.json
+     ```
+   - **GitHub Packages (`NuGet`)**: Xem gói `CoCaro` tại [Packages](https://github.com/lm-haketo/myTicTacToe/pkgs/nuget/CoCaro).
+4. **Chạy trực tiếp từ source repo**: Mở thư mục [x64/Release/](x64/Release/) và chạy `co_caro.exe` (đã đóng gói sẵn đầy đủ DLL và `assets/`).
 
 ---
 
@@ -46,7 +59,9 @@ Trò chơi **Cờ Caro (Gomoku)** trên bàn cờ **12×12** viết bằng **C++
 
 ```text
 co_caro_sol/
-├── .github/workflows/ci.yml       # GitHub Actions: build CMake & chạy CTest
+├── .github/workflows/
+│   ├── ci.yml                     # GitHub Actions: build CMake & chạy CTest
+│   └── release.yml                # GitHub Actions: đóng gói .exe, .zip & phát hành Release/Packages
 ├── co_caro/                       # Thư mục mã nguồn chính của project
 │   ├── assets/                    # Tài nguyên game (âm thanh, hình nền, font, texture)
 │   ├── include/
@@ -58,12 +73,14 @@ co_caro_sol/
 │   ├── src/                       # Mã nguồn triển khai tương ứng với include/
 │   ├── tests/unit/                # Unit tests cho phần core (không phụ thuộc SFML)
 │   └── co_caro.vcxproj            # Project file cho Visual Studio
-├── installer/                     # Bộ cài đặt Windows & script đóng gói
+├── installer/                     # Bộ cài đặt Windows & cấu hình package
+│   ├── nuget/CoCaro.csproj        # Đóng gói NuGet lên GitHub Packages
 │   ├── CoCaro_Setup.exe           # File cài đặt Windows đóng gói sẵn
-│   ├── build_installer.ps1        # Script tự động đóng gói CoCaro_Setup.exe
+│   ├── build_installer.ps1        # Script đóng gói CoCaro_Setup.exe & bản Portable .zip
+│   ├── co-caro.json               # Manifest cài đặt qua Scoop CLI
 │   └── co_caro.iss                # Script tùy chọn cho Inno Setup 6
 ├── x64/Release/                   # Bản build Release chạy trực tiếp (EXE, DLLs, assets/)
-├── CMakeLists.txt                 # Cấu hình build đa nền tảng với CMake
+├── CMakeLists.txt                 # Cấu hình build & CPack đa nền tảng với CMake
 ├── co_caro_sol.sln                # Visual Studio Solution
 └── README.md
 ```
@@ -84,7 +101,7 @@ co_caro_sol/
 
 ### Cách 2: Dùng CMake (Tự động tải SFML 2.6.1 nếu máy chưa có)
 
-Yêu cầu: **CMake >= 3.20** và trình biên dịch hỗ trợ **C++17** (MSVC / Visual Studio 2022+, GCC, hoặc Clang).
+Yêu cầu: **CMake >= 3.21** và trình biên dịch hỗ trợ **C++17** (MSVC / Visual Studio 2022+, GCC, hoặc Clang).
 
 ```powershell
 # 1. Cấu hình project (tự dùng lib/SFML-2.6.1 nếu có, hoặc tự tải từ GitHub)
@@ -95,6 +112,10 @@ cmake --build build --config Release --parallel
 
 # 3. Chạy game
 .\build\Release\co_caro.exe
+
+# 4. (Tùy chọn) Đóng gói thư mục chạy độc lập hoặc file nén Portable (.zip)
+cmake --install build --config Release --component CoCaroRuntime --prefix dist\CoCaro
+cpack --config build\CPackConfig.cmake -C Release -B dist
 ```
 
 ---

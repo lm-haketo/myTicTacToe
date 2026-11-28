@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 
 project(co_caro
     VERSION 1.0.0
@@ -45,15 +45,26 @@ find_package(SFML 2.6 COMPONENTS ${_sfml_components} QUIET)
 if(NOT SFML_FOUND)
     message(STATUS "Local/system SFML 2.6 not found — fetching SFML 2.6.1 via FetchContent...")
     include(FetchContent)
+    set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
     set(SFML_BUILD_NETWORK OFF CACHE BOOL "" FORCE)
     set(SFML_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(SFML_BUILD_DOC OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(
-        SFML
-        GIT_REPOSITORY https://github.com/SFML/SFML.git
-        GIT_TAG 2.6.1
-        GIT_SHALLOW ON
-    )
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.28")
+        FetchContent_Declare(
+            SFML
+            GIT_REPOSITORY https://github.com/SFML/SFML.git
+            GIT_TAG 2.6.1
+            GIT_SHALLOW ON
+            EXCLUDE_FROM_ALL
+        )
+    else()
+        FetchContent_Declare(
+            SFML
+            GIT_REPOSITORY https://github.com/SFML/SFML.git
+            GIT_TAG 2.6.1
+            GIT_SHALLOW ON
+        )
+    endif()
     FetchContent_MakeAvailable(SFML)
 endif()
 
@@ -106,6 +117,13 @@ if(WIN32)
         COMMENT "Copying SFML runtime DLLs to output directory"
     )
 
+    add_custom_command(TARGET co_caro POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/co_caro/assets"
+            "$<TARGET_FILE_DIR:co_caro>/assets"
+        COMMENT "Copying game assets to output directory"
+    )
+
     set(_local_openal "${CMAKE_CURRENT_SOURCE_DIR}/lib/SFML-2.6.1/bin/openal32.dll")
     if(EXISTS "${_local_openal}")
         add_custom_command(TARGET co_caro POST_BUILD
@@ -113,6 +131,14 @@ if(WIN32)
                 "${_local_openal}"
                 $<TARGET_FILE_DIR:co_caro>
             COMMENT "Copying openal32.dll from local SFML SDK"
+        )
+    elseif(DEFINED sfml_SOURCE_DIR)
+        set(_fetched_openal "${sfml_SOURCE_DIR}/extlibs/bin/$<IF:$<EQUAL:${CMAKE_SIZEOF_VOID_P},8>,x64,x86>/openal32.dll")
+        add_custom_command(TARGET co_caro POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${_fetched_openal}"
+                $<TARGET_FILE_DIR:co_caro>
+            COMMENT "Copying openal32.dll from fetched SFML extlibs"
         )
     elseif(DEFINED SFML_SOURCE_DIR)
         set(_fetched_openal "${SFML_SOURCE_DIR}/extlibs/bin/$<IF:$<EQUAL:${CMAKE_SIZEOF_VOID_P},8>,x64,x86>/openal32.dll")
@@ -137,3 +163,65 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME CoreLogicTests COMMAND co_caro_tests)
 endif()
+
+# Installation & Packaging (CPack)
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
+include(InstallRequiredSystemLibraries)
+if(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS)
+    install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}
+        DESTINATION .
+        COMPONENT CoCaroRuntime
+    )
+endif()
+
+install(TARGETS co_caro
+    RUNTIME DESTINATION .
+    COMPONENT CoCaroRuntime
+)
+
+if(WIN32)
+    install(FILES $<TARGET_RUNTIME_DLLS:co_caro>
+        DESTINATION .
+        COMPONENT CoCaroRuntime
+    )
+    if(EXISTS "${_local_openal}")
+        install(FILES "${_local_openal}"
+            DESTINATION .
+            COMPONENT CoCaroRuntime
+        )
+    elseif(DEFINED sfml_SOURCE_DIR)
+        install(FILES "${sfml_SOURCE_DIR}/extlibs/bin/$<IF:$<EQUAL:${CMAKE_SIZEOF_VOID_P},8>,x64,x86>/openal32.dll"
+            DESTINATION .
+            COMPONENT CoCaroRuntime
+        )
+    elseif(DEFINED SFML_SOURCE_DIR)
+        install(FILES "${SFML_SOURCE_DIR}/extlibs/bin/$<IF:$<EQUAL:${CMAKE_SIZEOF_VOID_P},8>,x64,x86>/openal32.dll"
+            DESTINATION .
+            COMPONENT CoCaroRuntime
+        )
+    endif()
+endif()
+
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/co_caro/assets/"
+    DESTINATION assets
+    COMPONENT CoCaroRuntime
+)
+
+install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
+    "${CMAKE_CURRENT_SOURCE_DIR}/README.md"
+    DESTINATION .
+    COMPONENT CoCaroRuntime
+)
+
+set(CPACK_PACKAGE_NAME "CoCaro")
+set(CPACK_PACKAGE_VENDOR "haketo")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${PROJECT_DESCRIPTION}")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+if(WIN32)
+    set(CPACK_PACKAGE_FILE_NAME "CoCaro-v${PROJECT_VERSION}-win64-portable")
+else()
+    set(CPACK_PACKAGE_FILE_NAME "CoCaro-v${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-portable")
+endif()
+set(CPACK_GENERATOR "ZIP")
+include(CPack)
