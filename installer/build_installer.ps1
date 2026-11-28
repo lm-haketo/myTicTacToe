@@ -7,6 +7,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 if ([string]::IsNullOrWhiteSpace($ReleaseDir)) {
@@ -69,7 +71,15 @@ New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 
 $zipPath = Join-Path $stageDir "CoCaro_Files.zip"
 Write-Host "Compressing $ReleaseDir\* to $zipPath ..."
-Compress-Archive -Path (Join-Path $ReleaseDir "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force
+if (Test-Path $zipPath) {
+    Remove-Item $zipPath -Force
+}
+[System.IO.Compression.ZipFile]::CreateFromDirectory(
+    $ReleaseDir,
+    $zipPath,
+    [System.IO.Compression.CompressionLevel]::Optimal,
+    $false
+)
 
 Copy-Item -Path $iconPath -Destination (Join-Path $stageDir "logo.ico") -Force
 
@@ -79,6 +89,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 if (-not $Silent) {
     Add-Type -AssemblyName System.Windows.Forms
 }
@@ -101,12 +113,31 @@ try {
         throw "CoCaro_Files.zip not found at $zipFile"
     }
 
-    if (Test-Path $installDir) {
-        Remove-Item $installDir -Recurse -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path $installDir)) {
+        New-Item -ItemType Directory -Path $installDir -Force | Out-Null
     }
-    New-Item -ItemType Directory -Path $installDir -Force | Out-Null
 
-    Expand-Archive -Path $zipFile -DestinationPath $installDir -Force
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($zipFile)
+    try {
+        foreach ($entry in $archive.Entries) {
+            $destPath = [System.IO.Path]::GetFullPath((Join-Path $installDir $entry.FullName))
+            if ([string]::IsNullOrEmpty($entry.Name)) {
+                if (-not (Test-Path $destPath)) {
+                    New-Item -ItemType Directory -Path $destPath -Force | Out-Null
+                }
+            } else {
+                $parentDir = Split-Path -Parent $destPath
+                if (-not (Test-Path $parentDir)) {
+                    New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
+                }
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $destPath, $true)
+            }
+        }
+    } finally {
+        $archive.Dispose()
+    }
     Copy-Item -Path $iconSrc -Destination (Join-Path $installDir "logo.ico") -Force
 
     $exePath = Join-Path $installDir "co_caro.exe"
@@ -280,7 +311,12 @@ if (-not [string]::IsNullOrWhiteSpace($PortableZip)) {
         Remove-Item $PortableZip -Force
     }
     Write-Host "Creating portable zip $PortableZip ..."
-    Compress-Archive -Path $portableRoot -DestinationPath $PortableZip -CompressionLevel Optimal -Force
+    [System.IO.Compression.ZipFile]::CreateFromDirectory(
+        $portableRoot,
+        $PortableZip,
+        [System.IO.Compression.CompressionLevel]::Optimal,
+        $true
+    )
 
     $zipSizeMB = [Math]::Round((Get-Item $PortableZip).Length / 1MB, 2)
     Write-Host "Created portable package: $PortableZip ($zipSizeMB MB)"

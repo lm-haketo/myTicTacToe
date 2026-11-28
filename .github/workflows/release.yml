@@ -104,5 +104,5 @@ jobs:
           $version = "${{ steps.meta.outputs.version }}"
           $stageDir = (Resolve-Path ".\dist\stage\CoCaro").Path
           dotnet pack .\installer\nuget\CoCaro.csproj -c Release -p:Version="$version" -p:StageDir="$stageDir" -o .\dist
-          dotnet nuget add source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" --name github --username "${{ github.actor }}" --password "${{ secrets.GITHUB_TOKEN }}" --store-password-in-clear-text
-          dotnet nuget push ".\dist\CoCaro.$version.nupkg" --source github --api-key "${{ secrets.GITHUB_TOKEN }}" --skip-duplicate
+          dotnet nuget add source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" --name github-packages-cocaro --username "${{ github.actor }}" --password "${{ secrets.GITHUB_TOKEN }}" --store-password-in-clear-text
+          dotnet nuget push ".\dist\CoCaro.$version.nupkg" --source github-packages-cocaro --api-key "${{ secrets.GITHUB_TOKEN }}" --skip-duplicate

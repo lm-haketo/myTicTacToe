@@ -11,6 +11,7 @@
     <Authors>haketo</Authors>
     <Description>Tro choi Co Caro (Gomoku 12x12) tren Windows viet bang C++17 va SFML 2.6.1 (PvP va PvE 4 cap do AI).</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/lm-haketo/myTicTacToe</PackageProjectUrl>
     <RepositoryUrl>https://github.com/lm-haketo/myTicTacToe.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -18,7 +19,7 @@
     <StageDir>..\..\x64\Release</StageDir>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="$(StageDir)\**" Exclude="$(StageDir)\README.md;$(StageDir)\LICENSE" Pack="true" PackagePath="tools\" />
+    <None Include="$(StageDir)\**" Exclude="$(StageDir)\README.md;$(StageDir)\LICENSE" Pack="true" PackagePath="tools\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
   </ItemGroup>
