@@ -79,102 +79,118 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-Add-Type -AssemblyName System.Windows.Forms
-
-$installDir = Join-Path $env:LOCALAPPDATA "Programs\CoCaro"
-$stageDir = $PSScriptRoot
-$zipFile = Join-Path $stageDir "CoCaro_Files.zip"
-$iconSrc = Join-Path $stageDir "logo.ico"
-
-if (-not (Test-Path $zipFile)) {
-    if (-not $Silent) {
-        [System.Windows.Forms.MessageBox]::Show("Khong tim thay goi du lieu cai dat (CoCaro_Files.zip).", "Co Caro Setup", "OK", "Error") | Out-Null
-    }
-    exit 1
-}
-
-if (Test-Path $installDir) {
-    Remove-Item $installDir -Recurse -Force -ErrorAction SilentlyContinue
-}
-New-Item -ItemType Directory -Path $installDir -Force | Out-Null
-
-Expand-Archive -Path $zipFile -DestinationPath $installDir -Force
-Copy-Item -Path $iconSrc -Destination (Join-Path $installDir "logo.ico") -Force
-
-$exePath = Join-Path $installDir "co_caro.exe"
-$iconDest = Join-Path $installDir "logo.ico"
-
-$uninstallLines = @(
-    'param([switch]$Silent)',
-    '$ErrorActionPreference = "SilentlyContinue"',
-    'Add-Type -AssemblyName System.Windows.Forms',
-    '$installDir = $PSScriptRoot',
-    '$desktopShortcut = Join-Path ([Environment]::GetFolderPath("Desktop")) "Co Caro.lnk"',
-    '$startMenuDir = Join-Path ([Environment]::GetFolderPath("Programs")) "Co Caro"',
-    'if (Test-Path $desktopShortcut) { Remove-Item $desktopShortcut -Force }',
-    'if (Test-Path $startMenuDir) { Remove-Item $startMenuDir -Recurse -Force }',
-    'Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCaro" -Recurse -Force',
-    'Start-Process -FilePath "cmd.exe" -ArgumentList "/c timeout /t 2 /nobreak >nul & rmdir /s /q `"$installDir`"" -WindowStyle Hidden',
-    'if (-not $Silent) { [System.Windows.Forms.MessageBox]::Show("Da go cai dat Co Caro thanh cong.", "Co Caro Uninstall", "OK", "Information") | Out-Null }'
-)
-Set-Content -Path (Join-Path $installDir "uninstall.ps1") -Value ($uninstallLines -join "`r`n") -Encoding UTF8
-Set-Content -Path (Join-Path $installDir "uninstall.cmd") -Value "@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0uninstall.ps1`" %*`r`n" -Encoding ASCII
-
-$wsh = New-Object -ComObject WScript.Shell
-
-$desktopPath = [Environment]::GetFolderPath("Desktop")
-if (-not [string]::IsNullOrWhiteSpace($desktopPath)) {
-    if (-not (Test-Path $desktopPath)) { New-Item -ItemType Directory -Path $desktopPath -Force | Out-Null }
-    $scDesktop = $wsh.CreateShortcut((Join-Path $desktopPath "Co Caro.lnk"))
-    $scDesktop.TargetPath = $exePath
-    $scDesktop.WorkingDirectory = $installDir
-    $scDesktop.IconLocation = $iconDest
-    $scDesktop.Description = "Co Caro (Gomoku 12x12)"
-    $scDesktop.Save()
-}
-
-$programsPath = [Environment]::GetFolderPath("Programs")
-if (-not [string]::IsNullOrWhiteSpace($programsPath)) {
-    $startMenuDir = Join-Path $programsPath "Co Caro"
-    New-Item -ItemType Directory -Path $startMenuDir -Force | Out-Null
-
-    $scStart = $wsh.CreateShortcut((Join-Path $startMenuDir "Co Caro.lnk"))
-    $scStart.TargetPath = $exePath
-    $scStart.WorkingDirectory = $installDir
-    $scStart.IconLocation = $iconDest
-    $scStart.Description = "Co Caro (Gomoku 12x12)"
-    $scStart.Save()
-
-    $scUninst = $wsh.CreateShortcut((Join-Path $startMenuDir "Uninstall Co Caro.lnk"))
-    $scUninst.TargetPath = (Join-Path $installDir "uninstall.cmd")
-    $scUninst.WorkingDirectory = $installDir
-    $scUninst.IconLocation = $iconDest
-    $scUninst.Save()
-}
-
-$regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCaro"
-New-Item -Path $regPath -Force | Out-Null
-Set-ItemProperty -Path $regPath -Name "DisplayName" -Value "Co Caro (Gomoku 12x12)"
-Set-ItemProperty -Path $regPath -Name "DisplayVersion" -Value "__APP_VERSION__"
-Set-ItemProperty -Path $regPath -Name "Publisher" -Value "haketo"
-Set-ItemProperty -Path $regPath -Name "InstallLocation" -Value $installDir
-Set-ItemProperty -Path $regPath -Name "DisplayIcon" -Value $iconDest
-Set-ItemProperty -Path $regPath -Name "UninstallString" -Value "`"$(Join-Path $installDir 'uninstall.cmd')`""
-Set-ItemProperty -Path $regPath -Name "QuietUninstallString" -Value "`"$(Join-Path $installDir 'uninstall.cmd')`" -Silent"
-Set-ItemProperty -Path $regPath -Name "NoModify" -Value 1 -Type DWord
-Set-ItemProperty -Path $regPath -Name "NoRepair" -Value 1 -Type DWord
-
 if (-not $Silent) {
-    $res = [System.Windows.Forms.MessageBox]::Show(
-        "Cai dat Co Caro hoan tat tai:`n$installDir`n`nBan co muon mo game ngay bay gio khong?",
-        "Co Caro Setup",
-        [System.Windows.Forms.MessageBoxButtons]::YesNo,
-        [System.Windows.Forms.MessageBoxIcon]::Information
-    )
+    Add-Type -AssemblyName System.Windows.Forms
+}
 
-    if ($res -eq [System.Windows.Forms.DialogResult]::Yes) {
-        Start-Process -FilePath $exePath -WorkingDirectory $installDir
+$logFile = Join-Path $env:TEMP "CoCaro_Setup_error.log"
+if (Test-Path $logFile) {
+    Remove-Item $logFile -Force -ErrorAction SilentlyContinue
+}
+
+try {
+    $installDir = Join-Path $env:LOCALAPPDATA "Programs\CoCaro"
+    $stageDir = $PSScriptRoot
+    $zipFile = Join-Path $stageDir "CoCaro_Files.zip"
+    $iconSrc = Join-Path $stageDir "logo.ico"
+
+    if (-not (Test-Path $zipFile)) {
+        if (-not $Silent) {
+            [System.Windows.Forms.MessageBox]::Show("Khong tim thay goi du lieu cai dat (CoCaro_Files.zip).", "Co Caro Setup", "OK", "Error") | Out-Null
+        }
+        throw "CoCaro_Files.zip not found at $zipFile"
     }
+
+    if (Test-Path $installDir) {
+        Remove-Item $installDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+
+    Expand-Archive -Path $zipFile -DestinationPath $installDir -Force
+    Copy-Item -Path $iconSrc -Destination (Join-Path $installDir "logo.ico") -Force
+
+    $exePath = Join-Path $installDir "co_caro.exe"
+    $iconDest = Join-Path $installDir "logo.ico"
+
+    $uninstallLines = @(
+        'param([switch]$Silent)',
+        '$ErrorActionPreference = "SilentlyContinue"',
+        'if (-not $Silent) { Add-Type -AssemblyName System.Windows.Forms }',
+        '$installDir = $PSScriptRoot',
+        '$desktopShortcut = Join-Path ([Environment]::GetFolderPath("Desktop")) "Co Caro.lnk"',
+        '$startMenuDir = Join-Path ([Environment]::GetFolderPath("Programs")) "Co Caro"',
+        'if (Test-Path $desktopShortcut) { Remove-Item $desktopShortcut -Force }',
+        'if (Test-Path $startMenuDir) { Remove-Item $startMenuDir -Recurse -Force }',
+        'Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCaro" -Recurse -Force',
+        'Start-Process -FilePath "cmd.exe" -ArgumentList "/c timeout /t 2 /nobreak >nul & rmdir /s /q `"$installDir`"" -WindowStyle Hidden',
+        'if (-not $Silent) { [System.Windows.Forms.MessageBox]::Show("Da go cai dat Co Caro thanh cong.", "Co Caro Uninstall", "OK", "Information") | Out-Null }'
+    )
+    Set-Content -Path (Join-Path $installDir "uninstall.ps1") -Value ($uninstallLines -join "`r`n") -Encoding UTF8
+    Set-Content -Path (Join-Path $installDir "uninstall.cmd") -Value "@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0uninstall.ps1`" %*`r`n" -Encoding ASCII
+
+    try {
+        $wsh = New-Object -ComObject WScript.Shell
+
+        $desktopPath = [Environment]::GetFolderPath("Desktop")
+        if (-not [string]::IsNullOrWhiteSpace($desktopPath)) {
+            if (-not (Test-Path $desktopPath)) { New-Item -ItemType Directory -Path $desktopPath -Force | Out-Null }
+            $scDesktop = $wsh.CreateShortcut((Join-Path $desktopPath "Co Caro.lnk"))
+            $scDesktop.TargetPath = $exePath
+            $scDesktop.WorkingDirectory = $installDir
+            $scDesktop.IconLocation = $iconDest
+            $scDesktop.Description = "Co Caro (Gomoku 12x12)"
+            $scDesktop.Save()
+        }
+
+        $programsPath = [Environment]::GetFolderPath("Programs")
+        if (-not [string]::IsNullOrWhiteSpace($programsPath)) {
+            $startMenuDir = Join-Path $programsPath "Co Caro"
+            New-Item -ItemType Directory -Path $startMenuDir -Force | Out-Null
+
+            $scStart = $wsh.CreateShortcut((Join-Path $startMenuDir "Co Caro.lnk"))
+            $scStart.TargetPath = $exePath
+            $scStart.WorkingDirectory = $installDir
+            $scStart.IconLocation = $iconDest
+            $scStart.Description = "Co Caro (Gomoku 12x12)"
+            $scStart.Save()
+
+            $scUninst = $wsh.CreateShortcut((Join-Path $startMenuDir "Uninstall Co Caro.lnk"))
+            $scUninst.TargetPath = (Join-Path $installDir "uninstall.cmd")
+            $scUninst.WorkingDirectory = $installDir
+            $scUninst.IconLocation = $iconDest
+            $scUninst.Save()
+        }
+    } catch {
+        $_ | Out-String | Add-Content -Path $logFile -Encoding UTF8
+    }
+
+    $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCaro"
+    New-Item -Path $regPath -Force | Out-Null
+    Set-ItemProperty -Path $regPath -Name "DisplayName" -Value "Co Caro (Gomoku 12x12)"
+    Set-ItemProperty -Path $regPath -Name "DisplayVersion" -Value "__APP_VERSION__"
+    Set-ItemProperty -Path $regPath -Name "Publisher" -Value "haketo"
+    Set-ItemProperty -Path $regPath -Name "InstallLocation" -Value $installDir
+    Set-ItemProperty -Path $regPath -Name "DisplayIcon" -Value $iconDest
+    Set-ItemProperty -Path $regPath -Name "UninstallString" -Value "`"$(Join-Path $installDir 'uninstall.cmd')`""
+    Set-ItemProperty -Path $regPath -Name "QuietUninstallString" -Value "`"$(Join-Path $installDir 'uninstall.cmd')`" -Silent"
+    Set-ItemProperty -Path $regPath -Name "NoModify" -Value 1 -Type DWord
+    Set-ItemProperty -Path $regPath -Name "NoRepair" -Value 1 -Type DWord
+
+    if (-not $Silent) {
+        $res = [System.Windows.Forms.MessageBox]::Show(
+            "Cai dat Co Caro hoan tat tai:`n$installDir`n`nBan co muon mo game ngay bay gio khong?",
+            "Co Caro Setup",
+            [System.Windows.Forms.MessageBoxButtons]::YesNo,
+            [System.Windows.Forms.MessageBoxIcon]::Information
+        )
+
+        if ($res -eq [System.Windows.Forms.DialogResult]::Yes) {
+            Start-Process -FilePath $exePath -WorkingDirectory $installDir
+        }
+    }
+} catch {
+    $_ | Out-String | Set-Content -Path $logFile -Encoding UTF8
+    exit 1
 }
 '@
 

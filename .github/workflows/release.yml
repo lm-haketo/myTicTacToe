@@ -63,6 +63,11 @@ jobs:
         run: |
           $proc = Start-Process -FilePath .\dist\CoCaro_Setup.exe -ArgumentList "/S" -Wait -PassThru
           if ($proc.ExitCode -ne 0) {
+            $errLog = Join-Path $env:TEMP "CoCaro_Setup_error.log"
+            if (Test-Path $errLog) {
+              Write-Host "=== CoCaro_Setup_error.log ==="
+              Get-Content $errLog
+            }
             throw "Silent installer failed with exit code $($proc.ExitCode)"
           }
           $installedExe = Join-Path $env:LOCALAPPDATA "Programs\CoCaro\co_caro.exe"
