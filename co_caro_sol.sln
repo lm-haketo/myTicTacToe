@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.37111.16
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "co_caro", "co_caro\co_caro.vcxproj", "{9BB62CAA-B137-49E9-8BD4-D1327A50E25D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9BB62CAA-B137-49E9-8BD4-D1327A50E25D}.Debug|x64.ActiveCfg = Debug|x64
+		{9BB62CAA-B137-49E9-8BD4-D1327A50E25D}.Debug|x64.Build.0 = Debug|x64
+		{9BB62CAA-B137-49E9-8BD4-D1327A50E25D}.Release|x64.ActiveCfg = Release|x64
+		{9BB62CAA-B137-49E9-8BD4-D1327A50E25D}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {964D0DBE-2373-48E4-B1EB-36F760926416}
+	EndGlobalSection
+EndGlobal

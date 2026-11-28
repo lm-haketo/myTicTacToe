@@ -1,0 +1,42 @@
+# Visual Studio & IDE caches
+.vs/
+*.user
+*.suo
+*.VC.db*
+*.VC.opendb
+*.aps
+
+# Build outputs
+build/
+out/
+/x64/Debug/
+/Debug/
+/Release/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+*.obj
+*.pdb
+*.ipdb
+*.iobj
+*.ilk
+*.exe
+*.dll
+!x64/Release/*.exe
+!x64/Release/*.dll
+!installer/CoCaro_Setup.exe
+*.lib
+*.res
+*.tlog
+*.log
+*.recipe
+
+# Bundled local dependencies (fetched automatically by CMake on clone)
+/lib/
+
+# Runtime save data
+saves/
+saves_manifest.txt
+*.dat
